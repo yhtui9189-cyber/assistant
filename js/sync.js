@@ -45,6 +45,7 @@
     }
     return data;
   }
+  Y.call = call;
   function keepSession(d) {
     Object.assign(cfg(), {
       access_token: d.access_token, refresh_token: d.refresh_token,

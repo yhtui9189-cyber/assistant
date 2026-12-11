@@ -9,6 +9,7 @@
   window.addEventListener('hashchange', A.route);
   A.route();
   A.sync.start();
+  A.notify.start();
   // 날짜가 바뀌면(자정) 반복 업무 생성 + 화면 갱신. 입력 창이 열려 있으면 건드리지 않음
   let day = A.today();
   setInterval(() => {

@@ -45,9 +45,10 @@
       const s = S().db.settings;
       el.innerHTML = `<header class="head"><h1>설정</h1></header>
         <section class="card"><h2>${A.I('bell')}알림</h2>
-          <p class="hint">알림 시각과 수신 여부를 정해 둡니다. 실제 알림 발송(Windows 알림, iPad 푸시)은 6단계에서 연결됩니다.</p>
+          ${S().platform === 'pc' ? `<p class="hint">프로그램이 켜져 있는 동안 일정·할 일 알림 시각에 Windows 알림이 뜹니다.</p>
           <label class="check"><input type="checkbox" id="nPc" ${s.notify_pc ? 'checked' : ''}> 이 PC에서 알림 받기</label>
-          <label class="check"><input type="checkbox" id="nPad" ${s.notify_ipad ? 'checked' : ''}> iPad에서 알림 받기</label>
+          <div class="row"><button id="nTestPc">${A.I('bell', 15)}PC 알림 시험</button></div>`
+          : A.notify.pushCard()}
           <div class="grid2">
             ${A.field('새 일정의 기본 알림', A.select('nEv', { '': '알림 없음', 0: '시작 시각', 5: '5분 전', 10: '10분 전', 30: '30분 전', 60: '1시간 전', 1440: '하루 전' }, s.event_reminder_default ?? ''))}
             ${A.field('할 일 마감 알림 기본값', `<div class="row"><span class="inline">마감</span><input type="number" id="nDays" min="0" max="30" value="${s.task_reminder_days_before}" style="width:64px"><span class="inline">일 전</span><input type="time" id="nTime" value="${esc(s.task_reminder_time)}"></div>`)}
@@ -60,12 +61,13 @@
           <p class="hint">개인 비서는 기존 인사 업무 프로그램(근태·총인건비·채용 등)의 데이터를 읽거나 보내지 않습니다. 나중에 iPad와 동기화되는 것은 여기서 직접 입력한 내용뿐입니다.<br>${A.SENSITIVE_HINT}</p>
           ${S().canOpenFolder ? `<button id="folder">${A.I('folder', 15)}개인비서_데이터 폴더 열기</button>` : ''}</section>`;
       const save = () => {
-        S().db.settings = { ...s, notify_pc: A.val('nPc'), notify_ipad: A.val('nPad'), event_reminder_default: A.val('nEv') === '' ? null : Number(A.val('nEv')),
+        S().db.settings = { ...s, notify_pc: $('#nPc') ? A.val('nPc') : s.notify_pc, event_reminder_default: A.val('nEv') === '' ? null : Number(A.val('nEv')),
           task_reminder_days_before: Math.max(0, Number(A.val('nDays')) || 0), task_reminder_time: A.val('nTime') || '09:00',
           updated_at: new Date().toISOString() };
         S().save(); A.toast('설정을 저장했습니다.');
       };
-      el.querySelectorAll('#nPc, #nPad, #nEv, #nDays, #nTime').forEach((i) => (i.onchange = save));
+      el.querySelectorAll('#nPc, #nEv, #nDays, #nTime').forEach((i) => (i.onchange = save));
+      A.notify.bind(el);
       bindSync(el);
       const f = $('#folder', el); if (f) f.onclick = () => S().openFolder();
     },

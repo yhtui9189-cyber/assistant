@@ -42,7 +42,7 @@
             <div class="kv"><span>저장</span><b>${S().saveError ? '<span class="red">저장 실패</span>' : '이 기기에 저장됨'}</b></div>
             <div class="kv"><span>클라우드 동기화</span><b>${esc(A.sync.label())}</b></div>
             <div class="kv"><span>동기화 대기</span><b>${pending}건</b></div>
-            <div class="kv"><span>PC 알림</span><b>${set.notify_pc ? '켜짐' : '꺼짐'} <small class="muted">(발송은 6단계에서 연결)</small></b></div>
+            <div class="kv"><span>알림</span><b>${A.notify.label()}</b></div>
           </section>
         </div>`;
       $('#addTask', el).onclick = () => A.taskDialog(null, { date: today });
