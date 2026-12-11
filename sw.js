@@ -1,6 +1,6 @@
 // 개인 비서 iPad 앱 — 오프라인에서도 화면이 열리도록 앱 파일을 기기에 저장
 // 데이터(Supabase) 요청은 저장하지 않고 항상 서버로 보냄
-const VERSION = '14668abf37';
+const VERSION = '63cec1e616';
 const CACHE = 'assistant-' + VERSION;
 const FILES = ["./","config.js","css/style.css","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","index.html","js/calendar.js","js/dashboard.js","js/main.js","js/notify.js","js/recurring.js","js/reminders.js","js/roadmap.js","js/settings.js","js/store.js","js/sync.js","js/tasks.js","js/ui.js","js/util.js","manifest.webmanifest","pwa.js","shared/icons.js"];
 self.addEventListener('install', (e) => {

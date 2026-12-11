@@ -56,6 +56,7 @@
         ${syncCard()}
         <section class="card"><h2>${A.I('lock')}데이터와 보안</h2>
           <div class="kv"><span>저장 위치</span><b>${S().platform === 'pc' ? '개인비서_데이터 폴더 (인사 데이터와 분리)' : '이 기기의 브라우저 저장소'}</b></div>
+          ${window.ASSISTANT_VERSION ? `<div class="kv"><span>앱 버전</span><b>${esc(window.ASSISTANT_VERSION)}</b></div>` : ''}
           <div class="kv"><span>자동 백업</span><b>${S().platform === 'pc' ? '하루 한 번, 최근 14일 (backup 폴더)' : '—'}</b></div>
           <div class="kv"><span>일정 / 할 일 / 로드맵 / 반복 업무</span><b>${S().list('events').length} / ${S().list('tasks').length} / ${S().list('roadmap_instances').length} / ${S().list('recurring_rules').length}건</b></div>
           <p class="hint">개인 비서는 기존 인사 업무 프로그램(근태·총인건비·채용 등)의 데이터를 읽거나 보내지 않습니다. 나중에 iPad와 동기화되는 것은 여기서 직접 입력한 내용뿐입니다.<br>${A.SENSITIVE_HINT}</p>
