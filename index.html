@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co">
+<title>개인 비서</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="개인 비서">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav id="nav">
+  <div class="nav-title">개인 비서</div>
+  <a href="#/dashboard" data-v="dashboard"><span class="i" data-ic="home"></span><span class="t">대시보드</span></a>
+  <a href="#/calendar" data-v="calendar"><span class="i" data-ic="calendar"></span><span class="t">일정</span></a>
+  <a href="#/tasks" data-v="tasks"><span class="i" data-ic="checkSquare"></span><span class="t">할 일</span></a>
+  <a href="#/roadmap" data-v="roadmap"><span class="i" data-ic="route"></span><span class="t">업무 로드맵</span></a>
+  <a href="#/recurring" data-v="recurring"><span class="i" data-ic="repeat"></span><span class="t">반복 업무</span></a>
+  <a href="#/settings" data-v="settings"><span class="i" data-ic="settings"></span><span class="t">설정</span></a>
+  <div class="nav-foot" id="syncState"></div>
+</nav>
+<main id="view"></main>
+
+<div id="sheetBack" hidden><div id="sheet" role="dialog"></div></div>
+<div id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="shared/icons.js"></script>
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/roadmap.js"></script>
+<script src="js/recurring.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/main.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

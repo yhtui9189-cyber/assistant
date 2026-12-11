@@ -1,0 +1,83 @@
+// 개인 비서 — 화면 공통 (알림 메시지, 입력 창, 화면 전환)
+'use strict';
+(() => {
+  const { $, esc } = A;
+  A.views = {};
+
+  A.toast = (msg, isErr) => {
+    const t = $('#toast');
+    t.textContent = msg; t.className = isErr ? 'err' : ''; t.hidden = false;
+    clearTimeout(A.toast.h); A.toast.h = setTimeout(() => (t.hidden = true), isErr ? 4500 : 2000);
+  };
+
+  // ── 입력 창(시트)
+  A.sheet = (html, onMount) => {
+    $('#sheet').innerHTML = html;
+    $('#sheetBack').hidden = false;
+    if (onMount) onMount($('#sheet'));
+    const f = $('#sheet input[type=text]'); if (f) f.focus();
+  };
+  A.closeSheet = () => { $('#sheetBack').hidden = true; $('#sheet').innerHTML = ''; };
+  $('#sheetBack').addEventListener('mousedown', (e) => { if (e.target.id === 'sheetBack') A.closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheetBack').hidden) A.closeSheet(); });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) A.closeSheet(); });
+
+  A.field = (label, input, hint) => `<label class="field"><span class="lb">${label}</span>${input}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
+  A.select = (id, options, value) => `<select id="${id}">${Object.entries(options).map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  A.val = (id) => { const el = document.getElementById(id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
+  A.SENSITIVE_HINT = '직원 이름·급여·휴직 사유·건강정보 등 민감정보는 적지 마세요. (예: "홍길동 4대보험 처리" → "육아휴직 4대보험 처리 절차")';
+  // 저장 전 민감정보 패턴 확인 → 계속할지 묻기
+  A.okToSave = async (...texts) => {
+    const hits = A.sensitiveHits(texts.join('\n'));
+    return !hits.length || A.confirm(`${hits.join(', ')}로 보이는 내용이 있습니다. 개인 비서 데이터는 나중에 iPad와 동기화되므로 민감정보는 적지 않는 것을 권장합니다. 그대로 저장할까요?`, '그대로 저장');
+  };
+
+  // ── 앱 안의 확인 창 (iPad 홈 화면 앱에서도 동일하게 동작). 고른 버튼의 key, 취소하면 null
+  A.choose = (message, buttons) => new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'ask-back';
+    back.innerHTML = `<div class="ask" role="alertdialog"><p>${esc(message)}</p><div class="actions"><span class="sp"></span><button data-k="">취소</button>
+      ${buttons.map(([k, label, kind]) => `<button data-k="${esc(k)}" class="${kind === 'danger' ? 'danger' : 'primary'}">${esc(label)}</button>`).join('')}</div></div>`;
+    const done = (k) => { back.remove(); document.removeEventListener('keydown', key, true); resolve(k || null); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    back.addEventListener('mousedown', (e) => { if (e.target === back) done(null); });
+    back.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(back);
+    back.querySelector('.ask button:last-child').focus();
+  });
+  A.confirm = async (message, okLabel = '확인', danger = false) => (await A.choose(message, [['ok', okLabel, danger ? 'danger' : '']])) === 'ok';
+
+  // 반복 설정 입력 (주기 + 간격)
+  A.repeatInput = (rule) => {
+    const p = A.parseRule(rule) || { freq: '', interval: 1 };
+    return `<div class="row">${A.select('fFreq', { '': '반복 안 함', DAILY: '일 단위', WEEKLY: '주 단위', MONTHLY: '월 단위', YEARLY: '년 단위' }, p.freq)}
+      <span class="inline">간격</span><input type="number" id="fInterval" min="1" max="365" value="${p.interval}" style="width:72px"></div>`;
+  };
+  A.repeatValue = () => A.makeRule(A.val('fFreq'), A.val('fInterval'));
+
+  // ── 화면 전환 (#/화면/인자)
+  A.route = () => {
+    const [, name = 'dashboard', arg] = location.hash.split('/');
+    const v = A.views[name] ? name : 'dashboard';
+    A.$$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
+    A.current = { name: v, arg };
+    A.views[v].render($('#view'), arg);
+  };
+  A.refresh = () => A.current && A.views[A.current.name].render($('#view'), A.current.arg, true);
+  A.go = (hash) => { if (location.hash === hash) A.route(); else location.hash = hash; };
+
+  // ── 동기화/저장 상태 (왼쪽 아래)
+  A.renderSyncState = () => {
+    const S = A.store;
+    const el = $('#syncState');
+    if (S.loadError) { el.innerHTML = `<span class="dot err"></span>데이터 읽기 오류`; el.title = S.loadError; return; }
+    if (S.saveError) { el.innerHTML = `<span class="dot err"></span>저장 실패`; el.title = S.saveError; return; }
+    const Y = A.sync, bad = Y && Y.loggedIn() && (Y.error || !Y.online), busy = S.saving || (Y && Y.busy);
+    el.innerHTML = `<span class="dot ${bad ? 'err' : busy ? 'busy' : 'ok'}"></span>${S.saving ? '저장 중…' : '이 기기에 저장됨'}<br><small>클라우드: ${esc(Y ? Y.label() : '미연결')}</small>`;
+    el.title = (S.lastSaved ? '마지막 저장 ' + S.lastSaved.toLocaleTimeString('ko-KR') : '') + (Y && Y.error ? '\n동기화 오류: ' + Y.error : '') + (Y && Y.loggedIn() ? '\n동기화 대기 ' + S.pendingCount() + '건' : '');
+  };
+
+  // 빈 목록 안내
+  A.empty = (msg) => `<div class="empty">${msg}</div>`;
+})();
