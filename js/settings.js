@@ -77,7 +77,7 @@
           : A.notify.pushCard()}
           <div class="grid2">
             ${A.field('새 일정의 기본 알림', A.select('nEv', { '': '알림 없음', 0: '시작 시각', 5: '5분 전', 10: '10분 전', 30: '30분 전', 60: '1시간 전', 1440: '하루 전' }, s.event_reminder_default ?? ''))}
-            ${A.field('할 일 마감 알림 기본값', `<div class="row"><span class="inline">마감</span><input type="number" id="nDays" min="0" max="30" value="${s.task_reminder_days_before}" style="width:64px"><span class="inline">일 전</span><input type="time" id="nTime" value="${esc(s.task_reminder_time)}"></div>`)}
+            ${A.field('할 일 마감 알림 기본값', `<div class="row"><span class="inline">마감</span><input type="number" id="nDays" min="0" max="30" value="${s.task_reminder_days_before}" style="width:64px"><span class="inline">일 전</span>${A.timePick('nTime', s.task_reminder_time)}</div>`)}
           </div></section>
         ${syncCard()}
         <section class="card"><h2>${A.I('lock')}데이터와 보안</h2>

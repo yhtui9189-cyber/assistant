@@ -25,6 +25,28 @@
   A.field = (label, input, hint) => `<label class="field"><span class="lb">${label}</span>${input}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
   A.select = (id, options, value) => `<select id="${id}">${Object.entries(options).map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   A.val = (id) => { const el = document.getElementById(id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
+  // ── 시각 선택 (24시간제: 시 00~23 · 분 5분 단위). 값은 같은 id의 숨은 칸에 "HH:MM"으로 들어감
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const minuteOpts = (m) => { const a = []; for (let i = 0; i < 60; i += 5) a.push(pad2(i)); if (m && !a.includes(m)) a.push(m); return a.sort(); };
+  A.timePick = (id, value, cls = '') => {
+    const [h, m] = /^\d\d:\d\d$/.test(value || '') ? value.split(':') : ['09', '00'];
+    return `<span class="tpick ${cls}"><select class="tp-h" aria-label="시">${Array.from({ length: 24 }, (_, i) => pad2(i)).map((x) => `<option value="${x}" ${x === h ? 'selected' : ''}>${x}시</option>`).join('')}</select>`
+      + `<select class="tp-m" aria-label="분">${minuteOpts(m).map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${x}분</option>`).join('')}</select>`
+      + `<input type="hidden" id="${id}" value="${h}:${m}"></span>`;
+  };
+  A.setTime = (id, v) => {
+    const inp = document.getElementById(id); if (!inp || !/^\d\d:\d\d$/.test(v || '')) return;
+    const w = inp.closest('.tpick'), [h, m] = v.split(':'), ms = w.querySelector('.tp-m');
+    if (![...ms.options].some((o) => o.value === m)) ms.innerHTML = minuteOpts(m).map((x) => `<option value="${x}">${x}분</option>`).join('');
+    w.querySelector('.tp-h').value = h; ms.value = m; inp.value = v;
+  };
+  document.addEventListener('change', (e) => {
+    const w = e.target.closest && e.target.closest('.tpick'); if (!w || e.target.tagName !== 'SELECT') return;
+    const inp = w.querySelector('input[type=hidden]');
+    inp.value = `${w.querySelector('.tp-h').value}:${w.querySelector('.tp-m').value}`;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
   A.SENSITIVE_HINT = '직원 이름·급여·휴직 사유·건강정보 등 민감정보는 적지 마세요. (예: "홍길동 4대보험 처리" → "육아휴직 4대보험 처리 절차")';
   // 저장 전 민감정보 패턴 확인 → 계속할지 묻기
   A.okToSave = async (...texts) => {

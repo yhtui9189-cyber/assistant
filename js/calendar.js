@@ -75,8 +75,8 @@
       ${A.field('제목', `<input type="text" id="fTitle" value="${esc(ev.title)}" placeholder="예: 인사 업무 계획회의">`, A.SENSITIVE_HINT)}
       <label class="check"><input type="checkbox" id="fAll" ${ev.all_day ? 'checked' : ''}> 종일 일정</label>
       <div class="when-grid">
-        <span class="lb">시작</span><input type="date" id="fSD" value="${dateOf(ev.start_at)}"><input type="time" id="fST" class="tm" value="${t(ev.start_at)}">
-        <span class="lb">종료</span><input type="date" id="fED" value="${dateOf(ev.end_at) || dateOf(ev.start_at)}"><input type="time" id="fET" class="tm" value="${A.fmtTime(ev.end_at) || '10:00'}">
+        <span class="lb">시작</span><input type="date" id="fSD" value="${dateOf(ev.start_at)}">${A.timePick('fST', t(ev.start_at), 'tm')}
+        <span class="lb">종료</span><input type="date" id="fED" value="${dateOf(ev.end_at) || dateOf(ev.start_at)}">${A.timePick('fET', A.fmtTime(ev.end_at) || '10:00', 'tm')}
       </div>
       <div class="grid2">
         ${A.field('장소', `<input type="text" id="fLoc" value="${esc(ev.location)}">`)}
@@ -89,7 +89,7 @@
       <div class="actions">${isNew ? '' : '<button class="danger-t" id="del">삭제</button>'}<span class="sp"></span>
         <button data-close>취소</button><button class="primary" id="ok">저장</button></div>`, (el) => {
       let color = ev.color || A.COLORS[0];
-      const allDay = () => el.querySelectorAll('.tm').forEach((x) => (x.disabled = $('#fAll').checked));
+      const allDay = () => el.querySelectorAll('.tm select').forEach((x) => (x.disabled = $('#fAll').checked));
       $('#fAll').onchange = allDay; allDay();
       $('.colors', el).onclick = (e) => { if (!e.target.dataset.c) return; color = e.target.dataset.c; el.querySelectorAll('.colors span').forEach((s) => s.classList.toggle('sel', s === e.target)); };
       $('#fSD').onchange = async () => { if (!$('#fED').value || $('#fED').value < $('#fSD').value) $('#fED').value = $('#fSD').value; };
@@ -97,7 +97,7 @@
       $('#fST').onchange = async () => {
         const st = $('#fST').value; if (!st || $('#fED').value !== $('#fSD').value || $('#fET').value > st) return;
         const [h, m] = st.split(':').map(Number);
-        $('#fET').value = h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        A.setTime('fET', h >= 23 ? '23:55' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
       };
       if (!isNew) $('#del', el).onclick = async () => {
         if (ev.recurrence_rule) {

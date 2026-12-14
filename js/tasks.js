@@ -54,7 +54,7 @@
         ${A.field('우선순위', A.select('fPri', A.PRIORITY, t.priority))}
         ${A.field('진행 상태', A.select('fStatus', A.STATUS, t.status))}
         ${A.field('카테고리', `<input type="text" id="fCat" list="catList" value="${esc(t.category)}" placeholder="예: 급여, 채용"><datalist id="catList">${A.categories().map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`)}
-        ${A.field('알림', `<input type="datetime-local" id="fRemind" value="${esc(t.reminder_at)}">`, `<a href="#" id="remindDef">마감 ${set.task_reminder_days_before}일 전 ${set.task_reminder_time}로 설정</a>`)}
+        ${A.field('알림', `<div class="row"><input type="date" id="fRemindD" value="${esc((t.reminder_at || '').slice(0, 10))}" style="width:auto">${A.timePick('fRemindT', (t.reminder_at || '').slice(11, 16) || set.task_reminder_time)}</div>`, `<a href="#" id="remindDef">마감 ${set.task_reminder_days_before}일 전 ${set.task_reminder_time}로 설정</a>`)}
       </div>
       ${A.field('메모', `<textarea id="fMemo" rows="2">${esc(t.memo)}</textarea>`)}
       ${isNew ? A.field('반복', A.repeatInput(''), '반복을 고르면 <b>반복 업무</b>로 등록되어 시작일 기준으로 회차마다 할 일이 자동으로 만들어집니다.')
@@ -64,7 +64,7 @@
       $('#remindDef', el).onclick = (e) => {
         e.preventDefault();
         const due = A.val('fDue'); if (!due) return A.toast('마감일을 먼저 입력하세요.', true);
-        $('#fRemind').value = `${A.addDays(due, -set.task_reminder_days_before)}T${set.task_reminder_time}`;
+        $('#fRemindD').value = A.addDays(due, -set.task_reminder_days_before); A.setTime('fRemindT', set.task_reminder_time);
       };
       if (!isNew) $('#del', el).onclick = async () => {
         if (!(await A.confirm('이 할 일을 삭제할까요?', '삭제', true))) return;
@@ -73,7 +73,7 @@
       $('#ok', el).onclick = async () => {
         const d = {
           title: A.val('fTitle'), description: A.val('fDesc'), memo: A.val('fMemo'), category: A.val('fCat'),
-          start_date: A.val('fStart'), due_date: A.val('fDue'), priority: A.val('fPri'), status: A.val('fStatus'), reminder_at: A.val('fRemind'),
+          start_date: A.val('fStart'), due_date: A.val('fDue'), priority: A.val('fPri'), status: A.val('fStatus'), reminder_at: A.val('fRemindD') ? `${A.val('fRemindD')}T${A.val('fRemindT')}` : '',
         };
         if (!d.title) return A.toast('업무 제목을 입력하세요.', true);
         if (d.start_date && d.due_date && d.due_date < d.start_date) return A.toast('마감일이 시작일보다 빠릅니다.', true);
