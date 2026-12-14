@@ -72,16 +72,18 @@
     if (/^sb_secret_/i.test(key) || /service_role/i.test(atobSafe(key.split('.')[1] || ''))) throw new Error('비밀 키(secret / service_role)는 넣으면 안 됩니다. Publishable(또는 anon) 키를 넣어 주세요');
     if (key.length < 20) throw new Error('Publishable key를 확인해 주세요');
     const c = cfg();
-    if (c.url && c.url !== url) { Y.logout(); c.cursors = {}; }
+    if (c.url && c.url.replace(/\/+$/, '') !== url.replace(/\/+$/, '')) { Y.logout(); c.cursors = {}; delete c.user_id; resendAll(); }   // 새 서버: 이 기기 내용을 모두 다시 올림
     Object.assign(c, { url: url.replace(/\/+$/, ''), key });
     S().save();
   };
+  // 서버를 바꾸거나 계정이 바뀌면 이 기기의 모든 항목(삭제 기록 포함)을 다시 보낼 대상으로 표시 (서버 복구용)
+  function resendAll() { for (const coll of Object.keys(TABLES)) for (const o of S().db[coll] || []) o.sync_status = 'pending'; }
   function atobSafe(s) { try { return atob(s.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return ''; } }
 
   Y.login = async (email, password) => {
     const d = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password }, auth: false })
       .catch((e) => { throw new Error(/invalid/i.test(e.message) ? '이메일 또는 비밀번호가 맞지 않습니다' : e.message); });
-    if (cfg().user_id && d.user && cfg().user_id !== d.user.id) cfg().cursors = {};   // 다른 계정이면 처음부터 받기
+    if (cfg().user_id && d.user && cfg().user_id !== d.user.id) { cfg().cursors = {}; resendAll(); }   // 다른 계정이면 처음부터 받고, 이 기기 내용도 다시 올림
     keepSession(d);
     await registerDevice().catch(() => {});
     return Y.syncNow();
