@@ -10,9 +10,15 @@
     const status = `<div class="kv"><span>상태</span><b>${esc(Y.label())}</b></div><div class="kv"><span>동기화 대기</span><b>${S().pendingCount()}건</b></div>`;
     if (Y.loggedIn()) return `<section class="card"><h2>${A.I('cloud')}클라우드 동기화 (PC ↔ iPad)</h2>${status}
         <div class="kv"><span>계정</span><b>${esc(Y.email())}</b></div><div class="kv"><span>서버</span><b>${esc(c.url)}</b></div>
-        <div class="actions"><button class="primary" id="syNow">${A.I('refresh', 15)}지금 동기화</button><button id="syFull">처음부터 다시 받기</button><span class="sp"></span><button class="danger-t" id="syOut">로그아웃</button></div>
+        ${helpBox(Y)}
+        <div class="actions"><button class="primary" id="syNow">${A.I('refresh', 15)}지금 동기화</button><button id="syFull">처음부터 다시 받기</button><button id="syRe">다시 로그인</button><span class="sp"></span><button class="danger-t" id="syOut">로그아웃</button></div>
+        <div id="syReBox" ${Y.errorKind === 'auth' ? '' : 'hidden'}><div class="grid2">
+          ${A.field('이메일', `<input type="email" value="${esc(Y.email())}" disabled>`)}
+          ${A.field('비밀번호', `<input type="password" id="syRePw" autocomplete="current-password">`)}
+        </div><div class="actions"><span class="sp"></span><button class="primary" id="syReGo">다시 로그인</button></div></div>
         <p class="hint">바뀐 내용은 2초 뒤, 그리고 1분마다 자동으로 주고받습니다. 인터넷이 끊겨도 이 PC에는 저장되고, 다시 연결되면 자동으로 보냅니다.</p></section>`;
     return `<section class="card"><h2>${A.I('cloud')}클라우드 동기화 (PC ↔ iPad)</h2>${status}
+        ${c.email && !c.manual_logout ? `<div class="banner err">로그인이 풀렸습니다. 아래에 비밀번호를 넣고 다시 로그인하세요. 이 기기의 데이터는 그대로 있습니다.</div>` : ''}
         ${Y.preset() ? `<p class="hint">PC와 같은 계정(이메일·비밀번호)으로 로그인하면 일정·할 일·로드맵이 PC와 동기화됩니다. 비밀번호는 저장하지 않습니다.</p>
         <div class="grid2"><input type="hidden" id="syUrl" value="${esc(c.url || '')}"><input type="hidden" id="syKey" value="${esc(c.key || '')}">`
         : `<p class="hint">Supabase 프로젝트의 <b>Project URL</b>과 <b>Publishable key</b>(또는 anon key)를 넣고, Supabase에 만든 본인 계정으로 로그인합니다. 비밀 키(secret / service_role)는 넣지 마세요. 비밀번호는 저장하지 않습니다.</p>
@@ -23,6 +29,18 @@
           ${A.field('비밀번호', `<input type="password" id="syPw" autocomplete="current-password">`)}
         </div>
         <div class="actions"><span class="sp"></span><button class="primary" id="syIn">연결하고 로그인</button></div></section>`;
+  }
+  // 동기화가 안 될 때 원인별 안내
+  function helpBox(Y) {
+    if (!Y.error) return '';
+    const dash = 'https://supabase.com/dashboard/project/' + ((S().db.local.sync.url || '').match(/https:\/\/([a-z0-9-]+)\./) || [])[1];
+    const tip = {
+      paused: `Supabase 무료 서버는 7일 동안 사용이 없으면 일시 정지됩니다.<br>① ${esc(dash)} 에 로그인 → ② <b>Resume project</b> → ③ 몇 분 뒤 여기서 <b>지금 동기화</b>. 데이터는 그대로입니다.`,
+      server: `잠시 뒤 자동으로 다시 시도합니다. 오래 계속되면 서버가 일시 정지되었을 수 있습니다.<br>${esc(dash)} 에 로그인해서 프로젝트가 <b>Paused</b>이면 <b>Resume project</b>를 누르세요.`,
+      auth: '로그인 정보가 맞지 않습니다. 아래에 비밀번호를 넣고 <b>다시 로그인</b>하세요.',
+      network: '인터넷 연결을 확인하세요. 연결되면 자동으로 다시 주고받습니다.',
+    }[Y.errorKind] || '잠시 뒤 <b>지금 동기화</b>를 눌러 보고, 계속되면 <b>다시 로그인</b>을 해 보세요.';
+    return `<div class="banner err"><b>동기화 오류:</b> ${esc(Y.error)}<br><span class="muted">${tip}</span></div>`;
   }
   function bindSync(el) {
     const Y = A.sync, on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
@@ -37,6 +55,14 @@
     const pw = $('#syPw', el); if (pw) pw.onkeydown = (e) => { if (e.key === 'Enter') $('#syIn', el).click(); };
     on('syNow', (e) => run(e.currentTarget, async () => { const r = await Y.syncNow(); if (Y.error) throw new Error(Y.error); A.toast(`동기화했습니다. 받은 항목 ${r ? r.got : 0}건, 보낸 항목 ${r ? r.sent : 0}건`); }));
     on('syFull', (e) => run(e.currentTarget, async () => { const r = await Y.fullResync(); if (Y.error) throw new Error(Y.error); A.toast(`서버 데이터를 다시 받았습니다 (${r ? r.got : 0}건).`); }));
+    on('syRe', () => { const b = $('#syReBox', el); b.hidden = !b.hidden; if (!b.hidden) $('#syRePw', el).focus(); });
+    on('syReGo', (e) => run(e.currentTarget, async () => {
+      if (!A.val('syRePw')) throw new Error('비밀번호를 입력하세요');
+      const r = await Y.relogin(A.val('syRePw'));
+      if (Y.error) throw new Error('로그인했지만 동기화 중 오류: ' + Y.error);
+      A.toast(`다시 로그인했습니다. 받은 항목 ${r ? r.got : 0}건, 보낸 항목 ${r ? r.sent : 0}건`);
+    }));
+    const rp = $('#syRePw', el); if (rp) rp.onkeydown = (e) => { if (e.key === 'Enter') $('#syReGo', el).click(); };
     on('syOut', async () => { if (await A.confirm('로그아웃할까요? 이 PC의 데이터는 그대로 남고, 동기화만 멈춥니다.', '로그아웃')) { Y.logout(); A.refresh(); } });
   }
 

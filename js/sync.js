@@ -31,22 +31,32 @@
 
   // ── 서버 요청
   const base = () => cfg().url.replace(/\/+$/, '');
-  async function call(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
+  const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+  const fail = (msg, kind, status) => { const e = new Error(msg); e.kind = kind; e.status = status; return e; };
+  async function call(path, { method = 'GET', body, headers = {}, auth = true, retried = false } = {}) {
     const h = { apikey: cfg().key, 'Content-Type': 'application/json', ...headers };
     if (auth) h.Authorization = 'Bearer ' + (await token());
     let r;
     try { r = await fetch(base() + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body) }); }
-    catch (e) { throw new Error('서버에 연결할 수 없습니다 (인터넷 연결 확인)'); }
+    catch (e) {
+      throw online() ? fail('서버에 연결할 수 없습니다. 인터넷이 되는데도 계속되면 Supabase 서버가 일시 정지되었을 수 있습니다', 'server')
+        : fail('서버에 연결할 수 없습니다 (인터넷 연결 확인)', 'network');
+    }
     const text = await r.text();
     let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
     if (!r.ok) {
+      // 로그인 정보가 서버에서 거절됨 → 새 토큰으로 한 번만 다시 시도
+      if (r.status === 401 && auth && !retried && cfg().refresh_token) { cfg().expires_at = 0; return call(path, { method, body, headers, auth, retried: true }); }
+      if (r.status === 540 || /paused/i.test(text)) throw fail('Supabase 서버가 일시 정지되었습니다. supabase.com에서 Resume project를 눌러 주세요', 'paused', r.status);
+      if (r.status >= 500) throw fail('서버에 일시적인 문제가 있습니다 (' + r.status + '). 잠시 뒤 자동으로 다시 시도합니다', 'server', r.status);
       const msg = (data && (data.msg || data.message || data.error_description || data.error)) || r.status + ' ' + r.statusText;
-      const err = new Error(msg); err.status = r.status; throw err;
+      throw fail(msg, r.status === 401 || r.status === 403 ? 'auth' : 'other', r.status);
     }
     return data;
   }
   Y.call = call;
   function keepSession(d) {
+    delete cfg().manual_logout;
     Object.assign(cfg(), {
       access_token: d.access_token, refresh_token: d.refresh_token,
       expires_at: Date.now() + (Number(d.expires_in) || 3600) * 1000, user_id: d.user && d.user.id, email: (d.user && d.user.email) || cfg().email,
@@ -60,7 +70,7 @@
     if (!c.refresh_token) throw new Error('로그인이 필요합니다');
     refreshing = refreshing || call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: c.refresh_token }, auth: false })
       .then(keepSession)
-      .catch((e) => { if (e.status === 400 || e.status === 401) { delete c.refresh_token; delete c.access_token; S().save(); throw new Error('로그인이 만료되었습니다. 설정에서 다시 로그인하세요'); } throw e; })
+      .catch((e) => { if (e.status === 400 || e.status === 401) { delete c.refresh_token; delete c.access_token; S().save(); throw fail('로그인이 만료되었습니다. 설정에서 다시 로그인하세요', 'auth', e.status); } throw e; })
       .finally(() => { refreshing = null; });
     await refreshing;
     return cfg().access_token;
@@ -88,10 +98,13 @@
     await registerDevice().catch(() => {});
     return Y.syncNow();
   };
+  // 다시 로그인: 지금 계정으로 비밀번호만 다시 확인 (이 기기 데이터 그대로)
+  Y.relogin = (password) => Y.login(cfg().email, password);
   Y.logout = () => {
     const c = cfg();
     if (c.access_token) fetch(base() + '/auth/v1/logout', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + c.access_token } }).catch(() => {});
     ['access_token', 'refresh_token', 'expires_at'].forEach((k) => delete c[k]);
+    c.manual_logout = true;   // 직접 로그아웃 (만료와 구분)
     S().save(); emit();
   };
   async function registerDevice() {
@@ -172,7 +185,7 @@
   Y.syncNow = async () => {
     if (!Y.loggedIn() || S().loadError) return;
     if (Y.busy) { again = true; return; }
-    Y.busy = true; Y.error = null; emit();
+    Y.busy = true; Y.error = null; Y.errorKind = null; emit();
     let got = 0, sent = 0;
     try {
       do {
@@ -184,7 +197,7 @@
       S().runRecurring();
       S().save();
     } catch (e) {
-      Y.error = e.message;
+      Y.error = e.message; Y.errorKind = e.kind || 'other';
     } finally {
       Y.busy = false; emit();
       if (got) A.refresh();
