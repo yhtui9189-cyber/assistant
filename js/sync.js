@@ -10,6 +10,8 @@
     roadmap_templates: ['id', 'title', 'description', 'category', 'notes', 'estimated_days', 'steps'],
     roadmap_instances: ['id', 'template_id', 'title', 'category', 'notes', 'memo', 'status', 'start_date', 'due_date', 'progress', 'completed_at', 'steps'],
     recurring_rules: ['id', 'target_type', 'target_id', 'title', 'description', 'category', 'priority', 'recurrence_rule', 'start_date', 'due_offset_days', 'lead_days', 'is_active', 'last_generated_at', 'next_run_at'],
+    memos: ['id', 'title', 'body', 'category', 'pinned'],
+    contacts: ['id', 'name', 'company', 'department', 'position', 'phone', 'mobile', 'email', 'category', 'memo', 'favorite'],
   };
   const COMMON = ['created_at', 'updated_at', 'version', 'updated_by_device', 'deleted_at'];
   const INTS = new Set(['reminder_minutes', 'estimated_days', 'progress', 'due_offset_days', 'lead_days', 'version']);

@@ -3,7 +3,7 @@
 // 브라우저(시험·향후 iPad PWA): 이 기기의 브라우저 저장소에 저장
 'use strict';
 (() => {
-  const COLLECTIONS = ['events', 'tasks', 'roadmap_templates', 'roadmap_instances', 'recurring_rules'];
+  const COLLECTIONS = ['events', 'tasks', 'roadmap_templates', 'roadmap_instances', 'recurring_rules', 'memos', 'contacts'];
   const LS_KEY = 'pief-assistant-db';
 
   // iPad·웹: 이 기기의 IndexedDB에 저장 (예전 시험판의 브라우저 저장소 내용은 처음 한 번 옮겨 옴)
@@ -47,7 +47,7 @@
       schema: 1,
       meta: { device_id: A.uuid(), device_type: host.platform, created_at: new Date().toISOString() },
       settings: { notify_pc: true, notify_ipad: true, event_reminder_default: 10, task_reminder_time: '09:00', task_reminder_days_before: 1 },
-      events: [], tasks: [], roadmap_templates: [], roadmap_instances: [], recurring_rules: [],
+      events: [], tasks: [], roadmap_templates: [], roadmap_instances: [], recurring_rules: [], memos: [], contacts: [],
     };
   }
 

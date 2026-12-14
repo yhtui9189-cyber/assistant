@@ -1,0 +1,92 @@
+// 개인 비서 — 연락망 (업무 연락처, PC ↔ iPad 동기화)
+// ※ 거래처·담당자 등 업무 연락처 용도. 직원 인사 명부를 옮겨 넣지 않는다.
+'use strict';
+(() => {
+  const { $, esc } = A;
+  const S = () => A.store;
+  const st = { q: '', category: '' };
+
+  const cats = () => [...new Set(S().list('contacts').map((c) => c.category).filter(Boolean))].sort();
+  const telHref = (n) => 'tel:' + String(n).replace(/[^\d+]/g, '');
+  const isPc = () => S().platform === 'pc';
+
+  // 전화·메일: iPad에서는 바로 걸기/보내기, PC에서는 복사
+  const link = (kind, v) => {
+    if (!v) return '';
+    const ic = kind === 'mail' ? 'mail' : 'phone';
+    if (isPc()) return `<button class="ct-link" data-copy="${esc(v)}" title="복사">${A.I(ic, 13)}${esc(v)}</button>`;
+    return `<a class="ct-link" href="${kind === 'mail' ? 'mailto:' + esc(v) : esc(telHref(v))}">${A.I(ic, 13)}${esc(v)}</a>`;
+  };
+
+  A.contactDialog = (c) => {
+    const isNew = !c;
+    c = c || { name: '', company: '', department: '', position: '', phone: '', mobile: '', email: '', category: st.category || '', memo: '', favorite: false };
+    A.sheet(`<h3>${isNew ? '연락처 추가' : '연락처 수정'}</h3>
+      <p class="hint">거래처·기관 담당자 등 <b>업무 연락처</b>만 적어 주세요. 직원 인사 명부는 넣지 마세요.</p>
+      <div class="grid2">
+        ${A.field('이름', `<input type="text" id="cName" value="${esc(c.name)}">`)}
+        ${A.field('직책', `<input type="text" id="cPos" value="${esc(c.position)}" placeholder="예: 과장">`)}
+        ${A.field('회사·기관', `<input type="text" id="cCo" value="${esc(c.company)}">`)}
+        ${A.field('부서', `<input type="text" id="cDept" value="${esc(c.department)}">`)}
+        ${A.field('전화', `<input type="tel" id="cPhone" value="${esc(c.phone)}" placeholder="02-000-0000">`)}
+        ${A.field('휴대전화', `<input type="tel" id="cMobile" value="${esc(c.mobile)}">`)}
+        ${A.field('이메일', `<input type="email" id="cEmail" value="${esc(c.email)}">`)}
+        ${A.field('분류', `<input type="text" id="cCat" list="cCatList" value="${esc(c.category)}" placeholder="예: 노무, 세무, 보험"><datalist id="cCatList">${cats().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`)}
+      </div>
+      ${A.field('메모', `<textarea id="cMemo" rows="3">${esc(c.memo)}</textarea>`)}
+      <label class="check-line"><input type="checkbox" id="cFav" ${c.favorite ? 'checked' : ''}> 즐겨찾기 (맨 위에 표시)</label>
+      <div class="actions">${isNew ? '' : '<button class="danger-t" id="del">삭제</button>'}<span class="sp"></span>
+        <button data-close>취소</button><button class="primary" id="ok">저장</button></div>`, (el) => {
+      if (!isNew) $('#del', el).onclick = async () => {
+        if (!(await A.confirm(`${c.name || '이 연락처'}을(를) 삭제할까요?`, '삭제', true))) return;
+        S().remove('contacts', c.id); A.closeSheet(); A.toast('삭제했습니다.'); A.refresh();
+      };
+      $('#ok', el).onclick = async () => {
+        const d = { name: A.val('cName'), position: A.val('cPos'), company: A.val('cCo'), department: A.val('cDept'),
+          phone: A.val('cPhone'), mobile: A.val('cMobile'), email: A.val('cEmail'), category: A.val('cCat'), memo: A.val('cMemo'), favorite: !!A.val('cFav') };
+        if (!d.name && !d.company) return A.toast('이름 또는 회사·기관을 입력하세요.', true);
+        if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return A.toast('이메일 형식을 확인하세요.', true);
+        // 연락처라 전화번호는 정상. 주민등록번호 같은 것만 확인
+        const hits = A.sensitiveHits([d.name, d.memo, d.company, d.department].join('\n')).filter((h) => h !== '휴대전화 번호');
+        if (hits.length && !(await A.confirm(`${hits.join(', ')}로 보이는 내용이 있습니다. 그대로 저장할까요?`, '그대로 저장'))) return;
+        if (isNew) S().create('contacts', d); else S().update('contacts', c.id, d);
+        A.closeSheet(); A.toast('저장했습니다.'); A.refresh();
+      };
+    });
+  };
+
+  A.views.contacts = {
+    render(el) {
+      const cs = cats();
+      el.innerHTML = `<header class="head"><h1>연락망</h1><span class="sp"></span>
+          <button class="primary" id="add">${A.I('plus', 15)}연락처</button></header>
+        <div class="filters"><input type="search" id="q" value="${esc(st.q)}" placeholder="이름·회사·전화번호 검색" class="search">
+          ${cs.length ? A.select('catF', { '': '모든 분류', ...Object.fromEntries(cs.map((x) => [x, x])) }, st.category) : ''}</div>
+        <div id="clist"></div>`;
+      $('#add', el).onclick = () => A.contactDialog(null);
+      // 검색은 목록만 다시 그림 (한글 입력 중 글자가 끊기지 않도록)
+      $('#q', el).oninput = (e) => { st.q = e.target.value; list($('#clist', el)); };
+      const cf = $('#catF', el); if (cf) cf.onchange = () => { st.category = cf.value; list($('#clist', el)); };
+      $('#clist', el).onclick = async (e) => {
+        const cp = e.target.closest('[data-copy]');
+        if (cp) { e.stopPropagation(); try { await navigator.clipboard.writeText(cp.dataset.copy); A.toast('복사했습니다: ' + cp.dataset.copy); } catch (err) { A.toast('복사하지 못했습니다.', true); } return; }
+        if (e.target.closest('a.ct-link')) return;
+        const r = e.target.closest('[data-ct]'); if (r) A.contactDialog(S().get('contacts', r.dataset.ct));
+      };
+      list($('#clist', el));
+    },
+  };
+  function list(box) {
+      const q = st.q.toLowerCase().replace(/-/g, '');
+      const list = S().list('contacts')
+        .filter((c) => !st.category || c.category === st.category)
+        .filter((c) => !q || [c.name, c.company, c.department, c.position, c.phone, c.mobile, c.email, c.category, c.memo].join(' ').toLowerCase().replace(/-/g, '').includes(q))
+        .sort((a, b) => (b.favorite - a.favorite) || (a.name || a.company).localeCompare(b.name || b.company, 'ko'));
+      const row = (c) => `<div class="item contact" data-ct="${c.id}">
+          <div class="avatar">${esc(((c.name || c.company || '').replace(/^[\[(][^\])]*[\])]\s*/, '').match(/[가-힣A-Za-z0-9]/) || ['?'])[0])}</div>
+          <div class="body"><div class="tt"><b>${esc(c.name || c.company)}</b>${c.position ? `<span class="muted">${esc(c.position)}</span>` : ''}${c.favorite ? `<span class="fav">${A.I('star', 13)}</span>` : ''}</div>
+            <div class="meta">${[c.name ? c.company : '', c.department].filter(Boolean).map(esc).join(' · ')}${c.category ? ` <span class="chip cat">${esc(c.category)}</span>` : ''}</div>
+            <div class="ct-links">${link('tel', c.phone)}${link('tel', c.mobile)}${link('mail', c.email)}</div></div></div>`;
+      box.innerHTML = list.length ? `<section class="card">${list.map(row).join('')}</section>` : A.empty(st.q || st.category ? '찾는 연락처가 없습니다.' : '연락처가 없습니다. 오른쪽 위 연락처 버튼으로 추가하세요.');
+  }
+})();

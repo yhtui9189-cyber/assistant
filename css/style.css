@@ -234,6 +234,23 @@ label.check { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; wi
   .day { min-height: 92px; }
 }
 
+/* ── 메모장 · 연락망 */
+.filters .search { max-width: 320px; }
+.memo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.memo { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 110px; }
+.memo:hover { background: var(--hover); }
+.memo .mt { font-weight: 600; display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.memo .mt .pin, .contact .fav { color: var(--accent); display: inline-flex; }
+.memo .mb { color: var(--muted); font-size: 13px; white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; flex: 1; overflow-wrap: anywhere; }
+.memo .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--faint); }
+.memo-body { min-height: 220px; line-height: 1.6; }
+.check-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; }
+.contact .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--line2); color: var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; }
+.contact .tt { gap: 6px; }
+.ct-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.ct-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); min-height: 0; text-decoration: none; }
+.ct-link:hover { background: var(--hover); }
+
 /* ── 좁은 폭 (iPad 슬라이드 오버, 휴대폰): 아래쪽 탭 + 아래에서 올라오는 입력 창 */
 @media (max-width: 720px) {
   body { flex-direction: column-reverse; padding-right: 0; padding-left: 0; }
