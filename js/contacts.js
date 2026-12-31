@@ -4,9 +4,13 @@
 (() => {
   const { $, esc } = A;
   const S = () => A.store;
-  const st = { q: '', category: '' };
+  const NONE = '구분 없음', LS = 'contacts-closed';
+  let closed = []; try { closed = JSON.parse(localStorage.getItem(LS)) || []; } catch (e) { /* 처음 */ }
+  const st = { q: '', closed: new Set(closed) };   // closed: 접어 둔 구분 (이 기기에만 기억)
+  const keepClosed = () => { try { localStorage.setItem(LS, JSON.stringify([...st.closed])); } catch (e) { /* 기억만 못 함 */ } };
+  const catOf = (c) => (c.category || '').trim() || NONE;
 
-  const cats = () => [...new Set(S().list('contacts').map((c) => c.category).filter(Boolean))].sort();
+  const cats = () => [...new Set(S().list('contacts').map((c) => (c.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const telHref = (n) => 'tel:' + String(n).replace(/[^\d+]/g, '');
   const isPc = () => S().platform === 'pc';
 
@@ -20,7 +24,7 @@
 
   A.contactDialog = (c) => {
     const isNew = !c;
-    c = c || { name: '', company: '', department: '', position: '', phone: '', mobile: '', email: '', category: st.category || '', memo: '', favorite: false };
+    c = c || { name: '', company: '', department: '', position: '', phone: '', mobile: '', email: '', category: '', memo: '', favorite: false };
     A.sheet(`<h3>${isNew ? '연락처 추가' : '연락처 수정'}</h3>
       <p class="hint">거래처·기관 담당자 등 <b>업무 연락처</b>만 적어 주세요. 직원 인사 명부는 넣지 마세요.</p>
       <div class="grid2">
@@ -31,7 +35,7 @@
         ${A.field('전화', `<input type="tel" id="cPhone" value="${esc(c.phone)}" placeholder="02-000-0000">`)}
         ${A.field('휴대전화', `<input type="tel" id="cMobile" value="${esc(c.mobile)}">`)}
         ${A.field('이메일', `<input type="email" id="cEmail" value="${esc(c.email)}">`)}
-        ${A.field('분류', `<input type="text" id="cCat" list="cCatList" value="${esc(c.category)}" placeholder="예: 노무, 세무, 보험"><datalist id="cCatList">${cats().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`)}
+        ${A.field('구분', `<input type="text" id="cCat" list="cCatList" value="${esc(c.category)}" placeholder="예: 노무, 세무, 보험"><datalist id="cCatList">${cats().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`)}
       </div>
       ${A.field('메모', `<textarea id="cMemo" rows="3">${esc(c.memo)}</textarea>`)}
       <label class="check-line"><input type="checkbox" id="cFav" ${c.favorite ? 'checked' : ''}> 즐겨찾기 (맨 위에 표시)</label>
@@ -57,36 +61,55 @@
 
   A.views.contacts = {
     render(el) {
-      const cs = cats();
       el.innerHTML = `<header class="head"><h1>연락망</h1><span class="sp"></span>
           <button class="primary" id="add">${A.I('plus', 15)}연락처</button></header>
         <div class="filters"><input type="search" id="q" value="${esc(st.q)}" placeholder="이름·회사·전화번호 검색" class="search">
-          ${cs.length ? A.select('catF', { '': '모든 분류', ...Object.fromEntries(cs.map((x) => [x, x])) }, st.category) : ''}</div>
+          <button id="foldAll"></button></div>
         <div id="clist"></div>`;
       $('#add', el).onclick = () => A.contactDialog(null);
       // 검색은 목록만 다시 그림 (한글 입력 중 글자가 끊기지 않도록)
       $('#q', el).oninput = (e) => { st.q = e.target.value; list($('#clist', el)); };
-      const cf = $('#catF', el); if (cf) cf.onchange = () => { st.category = cf.value; list($('#clist', el)); };
+      $('#foldAll', el).onclick = () => {
+        const names = [...el.querySelectorAll('[data-cat]')].map((d) => d.dataset.cat), open = names.some((n) => !st.closed.has(n));
+        names.forEach((n) => (open ? st.closed.add(n) : st.closed.delete(n))); keepClosed(); list($('#clist', el));
+      };
       $('#clist', el).onclick = async (e) => {
         const cp = e.target.closest('[data-copy]');
         if (cp) { e.stopPropagation(); try { await navigator.clipboard.writeText(cp.dataset.copy); A.toast('복사했습니다: ' + cp.dataset.copy); } catch (err) { A.toast('복사하지 못했습니다.', true); } return; }
         if (e.target.closest('a.ct-link')) return;
+        const sm = e.target.closest('summary');
+        if (sm) {   // 구분 제목: 접기/펼치기
+          e.preventDefault(); if (st.q) return;   // 검색 중에는 항상 펼침
+          const n = sm.parentElement.dataset.cat; if (st.closed.has(n)) st.closed.delete(n); else st.closed.add(n);
+          sm.parentElement.open = !st.closed.has(n); keepClosed(); foldLabel(); return;
+        }
         const r = e.target.closest('[data-ct]'); if (r) A.contactDialog(S().get('contacts', r.dataset.ct));
       };
       list($('#clist', el));
     },
   };
+  function foldLabel() {
+    const b = $('#foldAll'); if (!b) return;
+    const ds = [...document.querySelectorAll('#clist [data-cat]')];
+    b.hidden = ds.length < 2 || !!st.q; b.textContent = ds.some((d) => d.open) ? '모두 접기' : '모두 펼치기';
+  }
   function list(box) {
       const q = st.q.toLowerCase().replace(/-/g, '');
       const list = S().list('contacts')
-        .filter((c) => !st.category || c.category === st.category)
         .filter((c) => !q || [c.name, c.company, c.department, c.position, c.phone, c.mobile, c.email, c.category, c.memo].join(' ').toLowerCase().replace(/-/g, '').includes(q))
         .sort((a, b) => (b.favorite - a.favorite) || (a.name || a.company).localeCompare(b.name || b.company, 'ko'));
       const row = (c) => `<div class="item contact" data-ct="${c.id}">
           <div class="avatar">${esc(((c.name || c.company || '').replace(/^[\[(][^\])]*[\])]\s*/, '').match(/[가-힣A-Za-z0-9]/) || ['?'])[0])}</div>
           <div class="body"><div class="tt"><b>${esc(c.name || c.company)}</b>${c.position ? `<span class="muted">${esc(c.position)}</span>` : ''}${c.favorite ? `<span class="fav">${A.I('star', 13)}</span>` : ''}</div>
-            <div class="meta">${[c.name ? c.company : '', c.department].filter(Boolean).map(esc).join(' · ')}${c.category ? ` <span class="chip cat">${esc(c.category)}</span>` : ''}</div>
+            <div class="meta">${[c.name ? c.company : '', c.department].filter(Boolean).map(esc).join(' · ')}</div>
             <div class="ct-links">${link('tel', c.phone)}${link('tel', c.mobile)}${link('mail', c.email)}</div></div></div>`;
-      box.innerHTML = list.length ? `<section class="card">${list.map(row).join('')}</section>` : A.empty(st.q || st.category ? '찾는 연락처가 없습니다.' : '연락처가 없습니다. 오른쪽 위 연락처 버튼으로 추가하세요.');
+      // 구분별 묶음 (가나다순, "구분 없음"은 맨 아래)
+      const names = [...cats(), NONE].filter((n, i, a) => a.indexOf(n) === i);
+      const group = (n) => {
+        const g = list.filter((c) => catOf(c) === n); if (!g.length) return '';
+        return `<details class="card ct-group" data-cat="${esc(n)}" ${st.q || !st.closed.has(n) ? 'open' : ''}><summary><span class="arr"></span><b>${esc(n)}</b><span class="muted">${g.length}명</span></summary>${g.map(row).join('')}</details>`;
+      };
+      box.innerHTML = list.length ? names.map(group).join('') : A.empty(st.q ? '찾는 연락처가 없습니다.' : '연락처가 없습니다. 오른쪽 위 연락처 버튼으로 추가하세요.');
+      foldLabel();
   }
 })();

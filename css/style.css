@@ -276,6 +276,10 @@ label.check { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; wi
 .memo-body { min-height: 220px; line-height: 1.6; }
 .check-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; }
 .contact .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--line2); color: var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; }
+.ct-group > summary { display: flex; align-items: center; gap: 8px; min-height: var(--tap); font-size: 15px; cursor: pointer; list-style: none; user-select: none; }
+.ct-group > summary::-webkit-details-marker { display: none; }
+.ct-group .arr { width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .12s; }
+.ct-group[open] .arr { transform: rotate(45deg); }
 .contact .tt { gap: 6px; }
 .ct-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .ct-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); min-height: 0; text-decoration: none; }
