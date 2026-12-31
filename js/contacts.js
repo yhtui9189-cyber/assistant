@@ -22,6 +22,21 @@
     return `<a class="ct-link" href="${kind === 'mail' ? 'mailto:' + esc(v) : esc(telHref(v))}">${A.I(ic, 13)}${esc(v)}</a>`;
   };
 
+  // 구분 고르기: 지금 있는 구분 전체 + 구분 없음 + 새 구분 직접 입력
+  const NEW = '__new__';
+  const catPick = (id, value, except) => {
+    const names = [...cats().filter((n) => n !== NONE), NONE].filter((n) => n !== except);
+    return `<select id="${id}" data-catpick>${value ? '' : '<option value="" selected>옮길 구분을 고르세요</option>'}${names.map((n) => `<option value="${esc(n)}" ${n === value ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="${NEW}">+ 새 구분 만들기</option></select>
+      <input type="text" id="${id}New" placeholder="새 구분 이름" maxlength="40" style="margin-top:6px" hidden>`;
+  };
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches || !e.target.matches('[data-catpick]')) return;
+    const inp = document.getElementById(e.target.id + 'New'); inp.hidden = e.target.value !== NEW; if (!inp.hidden) inp.focus();
+  });
+  const cleanCat = (v) => String(v).replace(/\s+/g, ' ').trim();
+  const pickedCat = (id) => (A.val(id) === NEW ? cleanCat(A.val(id + 'New')) : A.val(id));   // 아직 안 골랐거나 새 이름이 비었으면 ''
+  const toStored = (n) => (n === NONE ? '' : n);
+
   A.contactDialog = (c) => {
     const isNew = !c;
     c = c || { name: '', company: '', department: '', position: '', phone: '', mobile: '', email: '', category: '', memo: '', favorite: false };
@@ -35,7 +50,7 @@
         ${A.field('전화', `<input type="tel" id="cPhone" value="${esc(c.phone)}" placeholder="02-000-0000">`)}
         ${A.field('휴대전화', `<input type="tel" id="cMobile" value="${esc(c.mobile)}">`)}
         ${A.field('이메일', `<input type="email" id="cEmail" value="${esc(c.email)}">`)}
-        ${A.field('구분', `<input type="text" id="cCat" list="cCatList" value="${esc(c.category)}" placeholder="예: 노무, 세무, 보험"><datalist id="cCatList">${cats().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`)}
+        ${A.field('구분', catPick('cCat', catOf(c)))}
       </div>
       ${A.field('메모', `<textarea id="cMemo" rows="3">${esc(c.memo)}</textarea>`)}
       <label class="check-line"><input type="checkbox" id="cFav" ${c.favorite ? 'checked' : ''}> 즐겨찾기 (맨 위에 표시)</label>
@@ -47,7 +62,8 @@
       };
       $('#ok', el).onclick = async () => {
         const d = { name: A.val('cName'), position: A.val('cPos'), company: A.val('cCo'), department: A.val('cDept'),
-          phone: A.val('cPhone'), mobile: A.val('cMobile'), email: A.val('cEmail'), category: A.val('cCat'), memo: A.val('cMemo'), favorite: !!A.val('cFav') };
+          phone: A.val('cPhone'), mobile: A.val('cMobile'), email: A.val('cEmail'), category: toStored(pickedCat('cCat')), memo: A.val('cMemo'), favorite: !!A.val('cFav') };
+        if (!pickedCat('cCat')) return A.toast('새 구분 이름을 입력하세요.', true);
         if (!d.name && !d.company) return A.toast('이름 또는 회사·기관을 입력하세요.', true);
         if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return A.toast('이메일 형식을 확인하세요.', true);
         // 연락처라 전화번호는 정상. 주민등록번호 같은 것만 확인
@@ -62,23 +78,42 @@
   // 구분 이름 수정: 그 구분에 있는 연락처를 모두 새 이름으로 바꿈
   A.contactCategoryDialog = (from) => {
     const members = () => S().list('contacts').filter((c) => catOf(c) === from);
-    A.sheet(`<h3>구분 이름 수정</h3>
+    A.sheet(`<h3>구분 수정</h3>
       ${A.field('구분 이름', `<input type="text" id="cgName" value="${from === NONE ? '' : esc(from)}" placeholder="예: 채용 심사위원" maxlength="40">`, `이 구분에 있는 <b>${members().length}명</b>에게 모두 적용됩니다.`)}
-      <div class="actions"><span class="sp"></span><button data-close>취소</button><button class="primary" id="ok">저장</button></div>`, (el) => {
+      <div class="actions">${from === NONE ? '' : '<button class="danger-t" id="cgDel">구분 삭제</button>'}<span class="sp"></span><button data-close>취소</button><button class="primary" id="ok">저장</button></div>`, (el) => {
+      if (from !== NONE) $('#cgDel', el).onclick = () => A.contactCategoryDelete(from);
       const save = async () => {
-        const to = A.val('cgName').replace(/\s+/g, ' ');
+        const to = cleanCat(A.val('cgName'));
         if (!to) return A.toast('구분 이름을 입력하세요.', true);
         if (to === from) return A.closeSheet();
         const dup = to === NONE || cats().includes(to);
         if (dup && !(await A.confirm(`"${to}"은(는) 이미 있는 구분입니다. "${from}" ${members().length}명을 그 구분으로 합칠까요? 합친 뒤에는 다시 나눌 수 없습니다.`, '합치기'))) return;
         const m = members();
-        m.forEach((c) => S().update('contacts', c.id, { category: to === NONE ? '' : to }));
+        m.forEach((c) => S().update('contacts', c.id, { category: toStored(to) }));
         if (st.closed.delete(from) && !dup) st.closed.add(to);
         keepClosed(); A.closeSheet(); A.toast(`${m.length}명의 구분을 바꿨습니다.`); A.refresh();
       };
       $('#ok', el).onclick = save;
       $('#cgName', el).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(); } };
       $('#cgName', el).select();
+    });
+  };
+
+  // 구분 삭제: 연락처는 지우지 않고, 고른 구분으로 모두 옮겨야 삭제됨
+  A.contactCategoryDelete = (from) => {
+    const members = () => S().list('contacts').filter((c) => catOf(c) === from);
+    A.sheet(`<h3>"${esc(from)}" 구분 삭제</h3>
+      <p class="hint">이 구분에 연락처 <b>${members().length}명</b>이 있습니다. 옮길 구분을 고르면 모두 옮긴 뒤 이 구분을 삭제합니다. 연락처는 지워지지 않습니다.</p>
+      ${A.field('옮길 구분', catPick('cgTo', '', from))}
+      <div class="actions"><span class="sp"></span><button data-close>취소</button><button class="danger" id="ok">옮기고 구분 삭제</button></div>`, (el) => {
+      $('#ok', el).onclick = () => {
+        const to = pickedCat('cgTo');
+        if (!to) return A.toast(A.val('cgTo') === NEW ? '새 구분 이름을 입력하세요.' : '옮길 구분을 고르세요.', true);
+        if (to === from) return A.toast('삭제할 구분과 다른 이름을 적어 주세요.', true);
+        const m = members();
+        m.forEach((c) => S().update('contacts', c.id, { category: toStored(to) }));
+        st.closed.delete(from); keepClosed(); A.closeSheet(); A.toast(`${m.length}명을 "${to}"(으)로 옮기고 구분을 삭제했습니다.`); A.refresh();
+      };
     });
   };
 
@@ -132,7 +167,7 @@
       const names = [...cats(), NONE].filter((n, i, a) => a.indexOf(n) === i);
       const group = (n) => {
         const g = list.filter((c) => catOf(c) === n); if (!g.length) return '';
-        return `<details class="card ct-group" data-cat="${esc(n)}" ${st.q || !st.closed.has(n) ? 'open' : ''}><summary><span class="arr"></span><b>${esc(n)}</b><span class="muted">${g.length}명</span><span class="sp"></span><button type="button" class="icon ct-ren" data-rename title="구분 이름 수정" aria-label="${esc(n)} 구분 이름 수정">${A.I('pencil', 15)}</button></summary>${g.map(row).join('')}</details>`;
+        return `<details class="card ct-group" data-cat="${esc(n)}" ${st.q || !st.closed.has(n) ? 'open' : ''}><summary><span class="arr"></span><b>${esc(n)}</b><span class="muted">${g.length}명</span><span class="sp"></span><button type="button" class="icon ct-ren" data-rename title="구분 수정·삭제" aria-label="${esc(n)} 구분 수정·삭제">${A.I('pencil', 15)}</button></summary>${g.map(row).join('')}</details>`;
       };
       box.innerHTML = list.length ? names.map(group).join('') : A.empty(st.q ? '찾는 연락처가 없습니다.' : '연락처가 없습니다. 오른쪽 위 연락처 버튼으로 추가하세요.');
       foldLabel();
