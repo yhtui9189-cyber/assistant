@@ -59,6 +59,29 @@
     });
   };
 
+  // 구분 이름 수정: 그 구분에 있는 연락처를 모두 새 이름으로 바꿈
+  A.contactCategoryDialog = (from) => {
+    const members = () => S().list('contacts').filter((c) => catOf(c) === from);
+    A.sheet(`<h3>구분 이름 수정</h3>
+      ${A.field('구분 이름', `<input type="text" id="cgName" value="${from === NONE ? '' : esc(from)}" placeholder="예: 채용 심사위원" maxlength="40">`, `이 구분에 있는 <b>${members().length}명</b>에게 모두 적용됩니다.`)}
+      <div class="actions"><span class="sp"></span><button data-close>취소</button><button class="primary" id="ok">저장</button></div>`, (el) => {
+      const save = async () => {
+        const to = A.val('cgName').replace(/\s+/g, ' ');
+        if (!to) return A.toast('구분 이름을 입력하세요.', true);
+        if (to === from) return A.closeSheet();
+        const dup = to === NONE || cats().includes(to);
+        if (dup && !(await A.confirm(`"${to}"은(는) 이미 있는 구분입니다. "${from}" ${members().length}명을 그 구분으로 합칠까요? 합친 뒤에는 다시 나눌 수 없습니다.`, '합치기'))) return;
+        const m = members();
+        m.forEach((c) => S().update('contacts', c.id, { category: to === NONE ? '' : to }));
+        if (st.closed.delete(from) && !dup) st.closed.add(to);
+        keepClosed(); A.closeSheet(); A.toast(`${m.length}명의 구분을 바꿨습니다.`); A.refresh();
+      };
+      $('#ok', el).onclick = save;
+      $('#cgName', el).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(); } };
+      $('#cgName', el).select();
+    });
+  };
+
   A.views.contacts = {
     render(el) {
       el.innerHTML = `<header class="head"><h1>연락망</h1><span class="sp"></span>
@@ -77,6 +100,8 @@
         const cp = e.target.closest('[data-copy]');
         if (cp) { e.stopPropagation(); try { await navigator.clipboard.writeText(cp.dataset.copy); A.toast('복사했습니다: ' + cp.dataset.copy); } catch (err) { A.toast('복사하지 못했습니다.', true); } return; }
         if (e.target.closest('a.ct-link')) return;
+        const rn = e.target.closest('[data-rename]');
+        if (rn) { e.preventDefault(); A.contactCategoryDialog(rn.closest('[data-cat]').dataset.cat); return; }
         const sm = e.target.closest('summary');
         if (sm) {   // 구분 제목: 접기/펼치기
           e.preventDefault(); if (st.q) return;   // 검색 중에는 항상 펼침
@@ -107,7 +132,7 @@
       const names = [...cats(), NONE].filter((n, i, a) => a.indexOf(n) === i);
       const group = (n) => {
         const g = list.filter((c) => catOf(c) === n); if (!g.length) return '';
-        return `<details class="card ct-group" data-cat="${esc(n)}" ${st.q || !st.closed.has(n) ? 'open' : ''}><summary><span class="arr"></span><b>${esc(n)}</b><span class="muted">${g.length}명</span></summary>${g.map(row).join('')}</details>`;
+        return `<details class="card ct-group" data-cat="${esc(n)}" ${st.q || !st.closed.has(n) ? 'open' : ''}><summary><span class="arr"></span><b>${esc(n)}</b><span class="muted">${g.length}명</span><span class="sp"></span><button type="button" class="icon ct-ren" data-rename title="구분 이름 수정" aria-label="${esc(n)} 구분 이름 수정">${A.I('pencil', 15)}</button></summary>${g.map(row).join('')}</details>`;
       };
       box.innerHTML = list.length ? names.map(group).join('') : A.empty(st.q ? '찾는 연락처가 없습니다.' : '연락처가 없습니다. 오른쪽 위 연락처 버튼으로 추가하세요.');
       foldLabel();
